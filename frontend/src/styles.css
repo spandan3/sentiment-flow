@@ -605,7 +605,7 @@ code {
   stroke-width: 8;
 }
 .score-ring .track {
-  stroke: var(--surface-2);
+  stroke: var(--border);
 }
 .score-ring .value {
   stroke: var(--score-none);

@@ -68,7 +68,7 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={scoreData} layout="vertical" margin={{ left: 8, right: 24 }}>
                 <XAxis type="number" domain={[0, 100]} stroke="var(--muted)" fontSize={12} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={210} stroke="var(--muted)" fontSize={12} tickLine={false} tickFormatter={(v: string) => (v.length > 30 ? v.slice(0, 29) + '…' : v)} />
+                <YAxis type="category" dataKey="name" width={200} stroke="var(--muted)" tickLine={false} tick={<AxisLabel max={28} />} />
                 <Tooltip cursor={{ fill: 'var(--hover)' }} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 }} formatter={(v) => [Math.round(Number(v)), 'QA score']} />
                 <Bar dataKey="score" radius={[0, 4, 4, 0]} maxBarSize={22}>
                   {scoreData.map((d) => (
@@ -86,7 +86,7 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={momentData} layout="vertical" margin={{ left: 8, right: 24 }}>
                 <XAxis type="number" allowDecimals={false} stroke="var(--muted)" fontSize={12} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={150} stroke="var(--muted)" fontSize={12} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={150} stroke="var(--muted)" tickLine={false} tick={<AxisLabel max={24} />} />
                 <Tooltip cursor={{ fill: 'var(--hover)' }} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8 }} />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={20}>
                   {momentData.map((d) => (
@@ -132,6 +132,17 @@ export default function Dashboard() {
         )}
       </Card>
     </div>
+  )
+}
+
+/** Single-line axis label (Recharts wraps long category names by default). */
+function AxisLabel({ x = 0, y = 0, payload, max }: { x?: number; y?: number; payload?: { value: string }; max: number }) {
+  const text = payload?.value ?? ''
+  return (
+    <text x={x} y={y} dy={4} textAnchor="end" fill="var(--muted)" fontSize={12}>
+      <title>{text}</title>
+      {text.length > max ? text.slice(0, max - 1) + '…' : text}
+    </text>
   )
 }
 
