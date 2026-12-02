@@ -1,91 +1,119 @@
-import React, { useEffect, useState } from 'react';
-import { listCalls, Call } from '../api';
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FileAudio, FileText, RotateCcw, Search } from 'lucide-react'
+import { api } from '../lib/api'
+import { formatTime, relativeDate } from '../lib/format'
+import { useAsync } from '../lib/useAsync'
+import { ErrorBox, FlagChips, OutcomeBadge, ScoreBadge, SentimentArc, Spinner, StatusBadge } from '../components/ui'
 
-const Calls = () => {
-  const [calls, setCalls] = useState<Call[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+export default function Calls() {
+  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
+  const [reloading, setReloading] = useState(false)
+  const navigate = useNavigate()
+  const calls = useAsync(
+    () => api.calls({ q: query }),
+    [query],
+    (c) => c.items.some((i) => i.status === 'queued' || i.status === 'processing'),
+  )
 
-  const fetchCalls = async () => {
+  const reloadSamples = async () => {
+    setReloading(true)
     try {
-      setLoading(true);
-      const data = await listCalls();
-      setCalls(data);
-    } catch (err) {
-      console.error('Failed to fetch calls:', err);
-      setError('Failed to load calls.');
+      await api.reloadSamples()
+      await calls.reload()
     } finally {
-      setLoading(false);
+      setReloading(false)
     }
-  };
-
-  useEffect(() => {
-    fetchCalls();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="calls-page">
-        <div className="calls-header">
-          <h1 className="calls-title">Calls List</h1>
-        </div>
-        <div className="calls-loading">
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Loading calls…</span>
-          <div className="skeleton-line" />
-          <div className="skeleton-line" />
-          <div className="skeleton-line" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="calls-page">
-        <p className="calls-error">{error}</p>
-      </div>
-    );
   }
 
   return (
-    <div className="calls-page">
-      <div className="calls-header">
-        <h1 className="calls-title">Calls List</h1>
-        <button className="btn btn-secondary calls-refresh" onClick={fetchCalls}>
-          Refresh
-        </button>
+    <div className="stack">
+      <div className="page-head">
+        <div>
+          <h1>Calls</h1>
+          <p className="muted">{calls.data ? `${calls.data.total} call${calls.data.total === 1 ? '' : 's'}` : ' '}</p>
+        </div>
+        <div className="row">
+          <form
+            className="search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setQuery(q.trim())
+            }}
+          >
+            <Search size={16} aria-hidden />
+            <input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value)
+                if (!e.target.value) setQuery('')
+              }}
+              placeholder="Search titles and summaries"
+              aria-label="Search calls"
+            />
+          </form>
+          <button className="btn" onClick={reloadSamples} disabled={reloading} title="Delete and re-load the bundled sample calls">
+            <RotateCcw size={15} aria-hidden /> {reloading ? 'Reloading…' : 'Reset samples'}
+          </button>
+        </div>
       </div>
-      
-      {calls.length === 0 ? (
-        <p className="calls-empty">No calls uploaded yet.</p>
-      ) : (
-        <table className="calls-table">
-          <thead>
-            <tr>
-              <th>Call ID</th>
-              <th>Original Filename</th>
-              <th>Status</th>
-              <th>Created At</th>
-            </tr>
-          </thead>
-          <tbody>
-            {calls.map((call) => (
-              <tr key={call.id}>
-                <td>{call.id}</td>
-                <td>{call.original_filename}</td>
-                <td>
-                  <span className={`call-status ${call.status.toLowerCase()}`}>
-                    {call.status}
-                  </span>
-                </td>
-                <td>{new Date(call.created_at).toLocaleString()}</td>
+
+      {calls.error && <ErrorBox error={calls.error} onRetry={calls.reload} />}
+      {!calls.data && !calls.error && <Spinner />}
+      {calls.data && calls.data.items.length === 0 && (
+        <div className="empty">
+          <p>{query ? `No calls match “${query}”.` : 'No calls yet.'}</p>
+          <Link to="/upload" className="btn btn-primary">
+            Analyse a call
+          </Link>
+        </div>
+      )}
+      {calls.data && calls.data.items.length > 0 && (
+        <div className="table-wrap">
+          <table className="calls-table">
+            <thead>
+              <tr>
+                <th>Call</th>
+                <th className="num">QA</th>
+                <th>Customer sentiment</th>
+                <th>Outcome</th>
+                <th className="num">Length</th>
+                <th>Added</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {calls.data.items.map((c) => (
+                <tr key={c.id} onClick={() => navigate(`/calls/${c.id}`)}>
+                  <td>
+                    <Link to={`/calls/${c.id}`} className="call-title" onClick={(e) => e.stopPropagation()}>
+                      {c.source === 'audio' ? <FileAudio size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
+                      {c.title}
+                    </Link>
+                    <div className="call-sub">
+                      {c.status !== 'analyzed' && <StatusBadge status={c.status} />}
+                      {c.is_sample && <span className="pill">sample</span>}
+                      <FlagChips flags={c.flags} />
+                    </div>
+                  </td>
+                  <td className="num">
+                    <ScoreBadge score={c.qa_score} grade={c.qa_grade} />
+                  </td>
+                  <td>
+                    <SentimentArc start={c.start_sentiment} end={c.end_sentiment} />
+                  </td>
+                  <td>
+                    <OutcomeBadge outcome={c.outcome} />
+                  </td>
+                  <td className="num muted">{formatTime(c.duration_sec)}</td>
+                  <td className="muted nowrap">{relativeDate(c.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
-  );
-};
-
-export default Calls;
+  )
+}

@@ -1,71 +1,29 @@
-import React, { useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import Upload from './pages/Upload'
-import Calls from './pages/Calls'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import { Spinner } from './components/ui'
 
-function App() {
-  const [page, setPage] = useState<'upload' | 'calls'>('upload')
-  const shouldReduceMotion = useReducedMotion()
+// Recharts is the bulk of the bundle; load each page on demand.
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Calls = lazy(() => import('./pages/Calls'))
+const CallDetail = lazy(() => import('./pages/CallDetail'))
+const Upload = lazy(() => import('./pages/Upload'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 
-  const pageTransition = shouldReduceMotion
-    ? { duration: 0.01 }
-    : { duration: 0.22, ease: 'easeOut' }
-
-  const buttonHover = shouldReduceMotion ? {} : { y: -1 }
-  const buttonTap = shouldReduceMotion ? {} : { y: 0 }
-
+export default function App() {
   return (
-    <div>
-      <nav className="nav-container">
-        <div className="nav-content">
-          <div className="nav-brand">Support Auditor</div>
-          <div className="nav-links">
-            <motion.button
-              whileHover={buttonHover}
-              whileTap={buttonTap}
-              className={`nav-button ${page === 'upload' ? 'active' : ''}`}
-              onClick={() => setPage('upload')}
-            >
-              📤 Upload
-            </motion.button>
-            <motion.button
-              whileHover={buttonHover}
-              whileTap={buttonTap}
-              className={`nav-button ${page === 'calls' ? 'active' : ''}`}
-              onClick={() => setPage('calls')}
-            >
-              📋 Calls
-            </motion.button>
-          </div>
-        </div>
-      </nav>
-
-      <AnimatePresence mode="wait">
-        {page === 'upload' ? (
-          <motion.div
-            key="upload"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-            transition={pageTransition}
-          >
-            <Upload />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="calls"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-            transition={pageTransition}
-          >
-            <Calls />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <BrowserRouter>
+      <Suspense fallback={<Spinner />}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="calls" element={<Calls />} />
+            <Route path="calls/:id" element={<CallDetail />} />
+            <Route path="upload" element={<Upload />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   )
 }
-
-export default App
-
