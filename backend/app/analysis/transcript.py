@@ -55,10 +55,22 @@ class ParsedTranscript:
 
 
 _TS = r"(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?"
-_LINE_TS = re.compile(rf"^\s*[\[(]?\s*{_TS}\s*[\])]?\s*[-–—]?\s*")
+# A line timestamp is either bracketed ("[01:23]", "(01:23)") or bare and directly
+# followed by a speaker label ("01:23 Agent: ..."), so "2:30 works for me" stays text.
+_LINE_TS_BRACKETED = re.compile(rf"^\s*[\[(]\s*{_TS}\s*[\])]\s*[-–—]?\s*")
+_LINE_TS_BARE = re.compile(rf"^\s*{_TS}\s*[-–—]?\s*")
 _CUE_TS = re.compile(rf"^\s*{_TS}\s*-->\s*{_TS}")
-_SPEAKER = re.compile(r"^\s*([A-Za-z][\w .'-]{0,30}?)\s*:\s+(.*)$")
-_VTT_VOICE = re.compile(r"^<v(?:\.[\w.]+)?\s+([^>]+)>(.*?)(?:</v>)?$")
+_SPEAKER = re.compile(r"^\s*([A-Za-z][\w .'()-]{0,40}?)\s*:\s+(.*)$")
+# "Agent - text" style, only for well-known role names (a dash is common in prose).
+_ROLE_DASH = re.compile(
+    r"^\s*(agent|rep|representative|customer|caller|client|support)\s+[-–—]\s+(.*)$", re.IGNORECASE
+)
+_COMMENT = re.compile(r"^\s*#(?:\s|$)")
+_VTT_VOICE = re.compile(r"<v(?:\.[\w.]+)?\s+([^>]+)>(.*?)(?=<v[\s.]|$)")
+
+
+def _valid(h: str | None, m: str, s: str, frac: str | None) -> bool:
+    return int(s) < 60 and (h is None or int(m) < 60)
 
 
 def _seconds(h: str | None, m: str, s: str, frac: str | None) -> float:
@@ -91,15 +103,21 @@ def parse_transcript(text: str) -> ParsedTranscript:
 def _parse_lines(text: str) -> list[tuple[str | None, str, float | None]]:
     out: list[list] = []  # [speaker_name, text, start]
     for line in text.split("\n"):
-        if not line.strip() or line.strip().startswith("#"):
+        if not line.strip() or _COMMENT.match(line):
             continue
         start = None
-        m = _LINE_TS.match(line)
-        if m and any(m.groups()):
+        m = _LINE_TS_BRACKETED.match(line)
+        if m and not _valid(*m.groups()):
+            line, m = line[m.end() :], None  # impossible time like [99:99]: drop it, keep the turn
+        if m is None:
+            m = _LINE_TS_BARE.match(line)
+            if m and not (_SPEAKER.match(line[m.end() :]) or _ROLE_DASH.match(line[m.end() :])):
+                m = None
+        if m and _valid(*m.groups()):
             start = _seconds(*m.groups())
             line = line[m.end() :]
         speaker = None
-        sm = _SPEAKER.match(line)
+        sm = _SPEAKER.match(line) or _ROLE_DASH.match(line)
         if sm:
             speaker, line = sm.group(1), sm.group(2)
         line = _clean(line)
@@ -120,12 +138,22 @@ def _parse_captions(text: str) -> list[Utterance]:
         g = _CUE_TS.match(lines[cue_idx]).groups()
         start, end = _seconds(*g[:4]), _seconds(*g[4:])
         body = " ".join(lines[cue_idx + 1 :]).strip()
+        voices = [(n.strip(), _clean(t)) for n, t in _VTT_VOICE.findall(body)]
+        voices = [(n, t) for n, t in voices if t]
+        if len(voices) > 1:
+            # Several speakers in one cue: split its time span by word count.
+            total = sum(len(t.split()) for _, t in voices) or 1
+            clock = start
+            for name, t in voices:
+                span = (end - start) * len(t.split()) / total
+                out.append(Utterance(speaker=name, text=t, start=clock, end=clock + span))
+                clock += span
+            continue
         speaker = ""
-        vm = _VTT_VOICE.match(body)
-        if vm:
-            speaker, body = vm.group(1).strip(), vm.group(2)
+        if voices:
+            speaker, body = voices[0]
         else:
-            sm = _SPEAKER.match(body)
+            sm = _SPEAKER.match(body) or _ROLE_DASH.match(body)
             if sm:
                 speaker, body = sm.group(1), sm.group(2)
         out.append(Utterance(speaker=speaker, text=_clean(body), start=start, end=end))
@@ -134,6 +162,10 @@ def _parse_captions(text: str) -> list[Utterance]:
 
 def _role_for(name: str) -> str | None:
     key = name.strip().lower()
+    # "Priya (Agent)" / "Sam (customer)": the role in brackets wins.
+    bracket = re.search(r"\(([^)]+)\)", key)
+    if bracket:
+        return _role_for(bracket.group(1))
     if key in AGENT_NAMES or key.startswith("agent"):
         return "agent"
     if key in CUSTOMER_NAMES or key.startswith("customer"):

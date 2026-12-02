@@ -81,7 +81,8 @@ def outcome_for(moments: list[Moment]) -> str:
 def summarise(
     utts: list[Utterance], start: float, end: float, moments: list[Moment], outcome: str
 ) -> str:
-    customer = [u for u in utts if u.speaker in ("customer", "unknown")]
+    labelled = any(u.speaker == "customer" for u in utts)
+    customer = [u for u in utts if u.speaker == "customer"]
     issue = next(
         (u.text for u in customer if len(u.text.split()) >= 6), customer[0].text if customer else ""
     )
@@ -89,10 +90,16 @@ def summarise(
         issue = issue[:177].rsplit(" ", 1)[0] + "..."
     parts = []
     if issue:
-        parts.append(f"Customer's issue: “{issue}”")
-    parts.append(
-        f"Customer sentiment moved from {_describe(start)} ({start:+.2f}) to {_describe(end)} ({end:+.2f})."
-    )
+        parts.append(f"Customer's issue: \u201c{issue}\u201d")
+    if not labelled:
+        parts.append("Speakers aren't labelled, so sentiment covers the whole conversation.")
+        parts.append(
+            f"Sentiment moved from {_describe(start)} ({start:+.2f}) to {_describe(end)} ({end:+.2f})."
+        )
+    else:
+        parts.append(
+            f"Customer sentiment moved from {_describe(start)} ({start:+.2f}) to {_describe(end)} ({end:+.2f})."
+        )
     parts.append(f"Outcome: {outcome}.")
     flagged = Counter(m.type for m in moments if MOMENT_INFO[m.type][0] in ("critical", "warning"))
     if flagged:

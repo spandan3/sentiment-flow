@@ -39,22 +39,26 @@ def _rx(*phrases: str) -> re.Pattern:
     return re.compile(r"\b(?:" + "|".join(phrases) + r")\b", re.IGNORECASE)
 
 
+# Escalation and churn patterns are phrased as requests or intentions, so an agent
+# saying "I can escalate this" or a customer saying "I can't cancel my order online"
+# is not flagged. Matches are also skipped when negated (see _affirmed).
 ESCALATION = _rx(
-    r"(?:speak|talk)\s+(?:to|with)\s+(?:a|your|the)\s+(?:supervisor|manager|someone else)",
-    r"escalate",
-    r"supervisor",
-    r"file a complaint",
-    r"formal complaint",
+    r"(?:speak|talk)\s+(?:to|with)\s+(?:a|your|the)\s+(?:supervisor|manager|someone (?:else|senior|in charge))",
+    r"(?:get|give|put)\s+me\s+(?:through\s+to\s+)?(?:a|your|the)\s+(?:supervisor|manager)",
+    r"(?:want|need|like|demand)\s+(?:you\s+)?to\s+escalate",
+    r"escalate\s+(?:this|it|my\s+(?:case|complaint|issue))\s+(?:now|please|immediately|right\s+now)",
+    r"(?:file|make|lodge|raise)\s+a\s+(?:formal\s+)?complaint",
 )
 CHURN = _rx(
-    r"cancel+(?:ing|ed)?\s+(?:my|the|our)",
-    r"close my account",
-    r"switch(?:ing)?\s+(?:to|provider|providers|carriers?)",
-    r"take my business",
-    r"going (?:with|to) (?:a )?competitor",
-    r"done with (?:you|this company)",
-    r"(?:leave|leaving) (?:you|for)",
-    r"port(?:ing)? my number",
+    r"cancel+(?:ing|ed)?\s+(?:my|our|the)\s+(?:service|subscription|plan|account|contract|membership|internet|line)",
+    r"close\s+(?:my|our)\s+account",
+    r"switch(?:ing)?\s+to\s+(?:another|a\s+different|a\s+new|a\s+competitor|your\s+competitor)",
+    r"switch(?:ing)?\s+(?:providers|carriers|companies|banks)",
+    r"take\s+my\s+business\s+elsewhere",
+    r"going\s+(?:with|to)\s+(?:a\s+)?competitor",
+    r"done\s+with\s+(?:you|this\s+company|your\s+company)",
+    r"(?:leave|leaving)\s+(?:you|your\s+company)\b(?!\s+(?:a|on)\b)",
+    r"port(?:ing)?\s+my\s+number",
 )
 EMPATHY = _rx(
     r"i(?:'m| am) (?:so |really |very )?sorry",
@@ -73,16 +77,32 @@ HOLD = _rx(
     r"one moment while",
 )
 RESOLUTION = _rx(
-    r"(?:that|it|this)(?:'s| is| has been| has| was)? (?:all )?(?:fixed|resolved|sorted|working)",
-    r"(?:that|it)(?:'s| is)? working (?:now|again)",
-    r"(?:issue|problem) (?:is|has been) (?:resolved|fixed)",
-    r"you'?re all set",
-    r"all set",
-    r"(?:refund|credit) (?:has been|was|is) (?:processed|applied|issued)",
-    r"i'?ve (?:also |just |now )?(?:applied|issued|processed|credited|refunded|waived|reversed)",
-    r"(?:it'?s|its) (?:back|up) (?:on|now)",
-    r"(?:that|this) (?:solves|fixes) it",
+    r"(?:that|it|this)(?:'s|\s+is|\s+has\s+been|\s+has)?\s+(?:all\s+)?(?:fixed|resolved|sorted)",
+    r"(?:that|it)(?:'s|\s+is)?\s+working\s+(?:now|again)",
+    r"(?:issue|problem)\s+(?:is|has\s+been)\s+(?:resolved|fixed)",
+    r"you'?re\s+all\s+set",
+    r"(?:refund|credit)\s+(?:has\s+been|was|is)\s+(?:processed|applied|issued)",
+    r"i'?ve\s+(?:also\s+|just\s+|now\s+)?(?:applied|issued|processed|credited|refunded|waived|reversed)",
+    r"(?:it'?s|its)\s+(?:back|up)\s+(?:on|now)",
+    r"(?:that|this)\s+(?:solves|fixes)\s+it",
 )
+
+NEGATION = re.compile(
+    r"\b(?:not|no|never|don'?t|doesn'?t|didn'?t|isn'?t|wasn'?t|won'?t|can'?t|cannot|no need to|without)\W+(?:\w+\W+){0,2}$",
+    re.IGNORECASE,
+)
+
+
+def _affirmed(pattern: re.Pattern, text: str, allow_questions: bool = True) -> bool:
+    """True if ``pattern`` matches in a sentence that isn't negated (or, optionally, a question)."""
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if not allow_questions and sentence.rstrip().endswith("?"):
+            continue
+        for m in pattern.finditer(sentence):
+            if not NEGATION.search(sentence[: m.start()]):
+                return True
+    return False
+
 
 NEGATIVE_SPIKE = -0.6
 DROP = 0.8
@@ -107,15 +127,15 @@ def detect_moments(
     for i, (u, s) in enumerate(zip(utts, scores, strict=True)):
         is_customer = u.speaker in ("customer", "unknown")
         is_agent = u.speaker in ("agent", "unknown")
-        if is_customer and ESCALATION.search(u.text):
+        if is_customer and _affirmed(ESCALATION, u.text):
             add("escalation_request", i, "Asked for a supervisor or to escalate")
-        if is_customer and CHURN.search(u.text):
+        if is_customer and _affirmed(CHURN, u.text):
             add("churn_risk", i, "Mentioned cancelling or switching provider")
         if is_agent and EMPATHY.search(u.text):
             add("empathy", i, "Acknowledged the customer's situation")
         if is_agent and HOLD.search(u.text):
             add("hold_or_transfer", i, "Put the customer on hold or transferred them")
-        if RESOLUTION.search(u.text) and i >= len(utts) * 0.3:
+        if i >= len(utts) * 0.3 and _affirmed(RESOLUTION, u.text, allow_questions=False):
             add("resolution", i, "Fix or outcome confirmed on the call")
 
         if u.speaker == "customer" or (u.speaker == "unknown"):
