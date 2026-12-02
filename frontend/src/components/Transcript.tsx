@@ -37,6 +37,15 @@ export default function Transcript({
             }}
             className={`turn ${s.speaker} ${s.idx === activeIdx ? 'active' : ''}`}
             onClick={() => onSelect(s.idx)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(s.idx)
+              }
+            }}
+            tabIndex={0}
+            aria-current={s.idx === activeIdx ? 'true' : undefined}
+            aria-label={`${s.speaker === 'unknown' ? 'Speaker' : s.speaker} at ${formatTime(s.start)}, sentiment ${formatSentiment(s.sentiment)}`}
           >
             <span className={`turn-strip ${sentimentTone(s.sentiment)}`} aria-hidden />
             <div className="turn-meta">

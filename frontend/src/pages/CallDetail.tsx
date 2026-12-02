@@ -21,6 +21,8 @@ export default function CallDetail() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<Error | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(pollTimer.current), [])
 
   const select = (idx: number, fromTranscript = false) => {
     setActive(idx)
@@ -77,7 +79,7 @@ export default function CallDetail() {
       // Poll until the background analysis finishes.
       const poll = async () => {
         const next = await call.reload()
-        if (next && pending(next)) setTimeout(poll, 1200)
+        if (next && pending(next)) pollTimer.current = setTimeout(poll, 1200)
       }
       await poll()
     })

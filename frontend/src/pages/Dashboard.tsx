@@ -22,7 +22,17 @@ export default function Dashboard() {
   const stats = useAsync(() => api.stats(), [], (s) => s.pending > 0)
   const calls = useAsync(() => api.calls(), [], (c) => c.items.some((i) => i.status === 'queued' || i.status === 'processing'))
 
-  if (stats.error) return <ErrorBox error={stats.error} onRetry={stats.reload} />
+  const error = stats.error ?? calls.error
+  if (error)
+    return (
+      <ErrorBox
+        error={error}
+        onRetry={() => {
+          stats.reload()
+          calls.reload()
+        }}
+      />
+    )
   if (!stats.data || !calls.data) return <Spinner />
   const s = stats.data
   const analysed = calls.data.items.filter((c) => c.status === 'analyzed')

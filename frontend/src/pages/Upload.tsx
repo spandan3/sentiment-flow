@@ -61,14 +61,15 @@ export default function Upload() {
 
       <Card>
         <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={mode === 'file'} className={mode === 'file' ? 'active' : ''} onClick={() => setMode('file')}>
+          <button role="tab" id="tab-file" aria-controls="panel-upload" aria-selected={mode === 'file'} className={mode === 'file' ? 'active' : ''} onClick={() => setMode('file')}>
             <FileUp size={15} aria-hidden /> Upload a file
           </button>
-          <button role="tab" aria-selected={mode === 'paste'} className={mode === 'paste' ? 'active' : ''} onClick={() => setMode('paste')}>
+          <button role="tab" id="tab-paste" aria-controls="panel-upload" aria-selected={mode === 'paste'} className={mode === 'paste' ? 'active' : ''} onClick={() => setMode('paste')}>
             <ClipboardPaste size={15} aria-hidden /> Paste a transcript
           </button>
         </div>
 
+        <div role="tabpanel" id="panel-upload" aria-labelledby={mode === 'file' ? 'tab-file' : 'tab-paste'}>
         {mode === 'file' ? (
           <div
             className={`dropzone ${dragging ? 'dragging' : ''} ${file ? 'has-file' : ''}`}
@@ -120,6 +121,7 @@ export default function Upload() {
             </button>
           </div>
         )}
+        </div>
 
         <label className="field">
           <span>Title (optional)</span>

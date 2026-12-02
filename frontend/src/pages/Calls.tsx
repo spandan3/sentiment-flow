@@ -10,6 +10,7 @@ export default function Calls() {
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
   const [reloading, setReloading] = useState(false)
+  const [actionError, setActionError] = useState<Error | null>(null)
   const navigate = useNavigate()
   const calls = useAsync(
     () => api.calls({ q: query }),
@@ -19,9 +20,12 @@ export default function Calls() {
 
   const reloadSamples = async () => {
     setReloading(true)
+    setActionError(null)
     try {
       await api.reloadSamples()
       await calls.reload()
+    } catch (e) {
+      setActionError(e as Error)
     } finally {
       setReloading(false)
     }
@@ -60,6 +64,7 @@ export default function Calls() {
         </div>
       </div>
 
+      {actionError && <ErrorBox error={actionError} />}
       {calls.error && <ErrorBox error={calls.error} onRetry={calls.reload} />}
       {!calls.data && !calls.error && <Spinner />}
       {calls.data && calls.data.items.length === 0 && (

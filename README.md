@@ -70,9 +70,10 @@ On a hand-labelled set of 120 support-call utterances (40 negative, 40 neutral,
 | VADER (stock) | 70.0% | 0.681 |
 | VADER + support lexicon | **81.7%** | **0.817** |
 
-The set was written for this project and is small, so treat it as a sanity check
-rather than a benchmark. Reproduce it with `python -m app.analysis.evaluate`; CI
-runs it on every push and the tests fail if accuracy drops below 80%.
+Both the lexicon and this set were written for this project, so the 81.7% is
+an in-sample sanity check, not a benchmark: expect lower accuracy on real calls.
+Reproduce it with `python -m app.analysis.evaluate`. CI runs it, and the tests fail
+if accuracy drops below 80%.
 
 **QA rubric** (`app/analysis/qa.py`):
 
@@ -92,7 +93,7 @@ score is rescaled over the criteria that remain.
 
 ## Run it locally
 
-You need **Python 3.11+** and **Node 20+**.
+You need **Python 3.11+** and **Node 22.12+**.
 
 ```bash
 # 1. Backend: http://127.0.0.1:8000 (API docs at /docs)
@@ -112,7 +113,9 @@ npm run dev
 
 On first start the backend creates `backend/data/sentimentflow.db`, runs the
 migrations and loads the five sample calls in `backend/samples/`. Use **Reset
-samples** on the Calls page to restore them at any time.
+samples** on the Calls page to restore them at any time. (A database from the
+early prototype of this project isn't compatible: point `DATABASE_URL` at a new
+database.)
 
 **One-process mode.** Run `npm run build` in `frontend/` and the backend serves
 the built app itself, so only `uvicorn` is needed (open http://127.0.0.1:8000).
@@ -191,7 +194,7 @@ cd backend && pip install -r requirements-dev.txt && ruff check . && pytest
 cd frontend && npm run lint && npm test && npm run build
 ```
 
-GitHub Actions runs both on every push.
+GitHub Actions runs both on pushes to `main` and on pull requests.
 
 ## Limitations
 
