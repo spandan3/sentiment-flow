@@ -1,22 +1,59 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .api import uploads, calls
+from fastapi.responses import FileResponse
+from starlette.staticfiles import StaticFiles
 
-app = FastAPI(title="Support Auditor API")
+from .api import calls, meta
+from .config import get_settings
+from .db import get_sessionmaker, run_migrations
+from .services.seed import seed_samples
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"], # In production, this should be restricted
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("alembic.runtime.plugins").setLevel(logging.WARNING)
 
-@app.get("/health")
-async def health_check():
-    return {"status": "ok"}
 
-app.include_router(uploads.router, prefix="/uploads", tags=["uploads"])
-app.include_router(calls.router, prefix="/calls", tags=["calls"])
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    run_migrations()
+    if get_settings().seed_demo:
+        with get_sessionmaker()() as db:
+            seed_samples(db)
+    yield
 
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="SentimentFlow API",
+        description="Support-call QA: transcripts in, sentiment timeline, key moments and a QA score out.",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(meta.router, prefix="/api")
+    app.include_router(calls.router, prefix="/api")
+
+    # One-process mode: serve the built frontend (npm run build) from the API.
+    dist = settings.frontend_dist
+    if (dist / "index.html").exists():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            file = (dist / path).resolve()
+            if path and file.is_file() and file.is_relative_to(dist.resolve()):
+                return FileResponse(file)
+            return FileResponse(dist / "index.html")
+
+    return app
+
+
+app = create_app()

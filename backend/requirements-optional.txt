@@ -1,0 +1,6 @@
+# Postgres instead of SQLite (set DATABASE_URL)
+psycopg2-binary==2.9.13
+# S3 instead of local file storage (set S3_BUCKET)
+boto3==1.44.18
+# Local, offline audio transcription (TRANSCRIBER=auto or faster-whisper)
+faster-whisper

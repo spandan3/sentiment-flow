@@ -1,57 +1,90 @@
-import os
-from typing import Optional
+"""Where uploaded files live: local disk by default, S3 when ``S3_BUCKET`` is set."""
+
+from __future__ import annotations
+
+import uuid
+from functools import lru_cache
 from pathlib import Path
-from dotenv import load_dotenv
+from typing import Protocol
 
-load_dotenv()
+from ..config import get_settings
 
-# Check if S3 is configured
-AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
-AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
-S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
 
-# Local storage configuration
-LOCAL_STORAGE_PATH = os.getenv("LOCAL_STORAGE_PATH", "storage")
-USE_LOCAL_STORAGE = not (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY and S3_BUCKET_NAME)
+class Storage(Protocol):
+    kind: str
 
-def get_storage_mode():
-    """Returns 'local' or 's3' based on configuration"""
-    return "local" if USE_LOCAL_STORAGE else "s3"
+    def save(self, key: str, data: bytes, content_type: str | None) -> None: ...
+    def read(self, key: str) -> bytes: ...
+    def delete(self, key: str) -> None: ...
+    def local_path(self, key: str) -> Path | None: ...
+    def url(self, key: str) -> str | None: ...
 
-def ensure_storage_directory():
-    """Create storage directory if it doesn't exist"""
-    if USE_LOCAL_STORAGE:
-        storage_path = Path(LOCAL_STORAGE_PATH)
-        storage_path.mkdir(parents=True, exist_ok=True)
-        calls_path = storage_path / "calls"
-        calls_path.mkdir(parents=True, exist_ok=True)
-        return str(calls_path)
-    return None
 
-def get_local_file_path(s3_key: str) -> str:
-    """Convert S3 key to local file path"""
-    if USE_LOCAL_STORAGE:
-        ensure_storage_directory()
-        # s3_key format: "calls/uuid.ext"
-        # Remove "calls/" prefix and use local storage
-        filename = s3_key.replace("calls/", "")
-        return str(Path(LOCAL_STORAGE_PATH) / "calls" / filename)
-    return None
+def new_key(filename: str) -> str:
+    suffix = Path(filename).suffix.lower()[:10]
+    return f"{uuid.uuid4().hex}{suffix}"
 
-def generate_upload_url(s3_key: str, content_type: str) -> Optional[str]:
-    """
-    Generate upload URL - returns presigned S3 URL or local upload endpoint
-    """
-    if USE_LOCAL_STORAGE:
-        # Return a local upload endpoint URL
-        # The frontend will POST to this endpoint with the file
-        return f"/api/uploads/local/{s3_key}"
-    else:
-        # Use S3 presigned URL (import here to avoid errors if boto3 not installed)
-        try:
-            from .s3 import generate_presigned_url
-            return generate_presigned_url(s3_key, content_type)
-        except Exception as e:
-            print(f"Error generating S3 presigned URL: {e}")
-            return None
 
+class LocalStorage:
+    kind = "local"
+
+    def __init__(self, root: Path) -> None:
+        self.root = root.resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    def _path(self, key: str) -> Path:
+        path = (self.root / key).resolve()
+        if path.parent != self.root:  # keys are flat; refuse anything that escapes
+            raise ValueError("invalid storage key")
+        return path
+
+    def save(self, key: str, data: bytes, content_type: str | None) -> None:
+        self._path(key).write_bytes(data)
+
+    def read(self, key: str) -> bytes:
+        return self._path(key).read_bytes()
+
+    def delete(self, key: str) -> None:
+        self._path(key).unlink(missing_ok=True)
+
+    def local_path(self, key: str) -> Path | None:
+        return self._path(key)
+
+    def url(self, key: str) -> str | None:
+        return None
+
+
+class S3Storage:
+    kind = "s3"
+
+    def __init__(self, bucket: str, prefix: str, region: str | None, endpoint: str | None) -> None:
+        import boto3  # optional dependency, see requirements-optional.txt
+
+        self.bucket, self.prefix = bucket, prefix
+        self.client = boto3.client("s3", region_name=region, endpoint_url=endpoint)
+
+    def save(self, key: str, data: bytes, content_type: str | None) -> None:
+        extra = {"ContentType": content_type} if content_type else {}
+        self.client.put_object(Bucket=self.bucket, Key=self.prefix + key, Body=data, **extra)
+
+    def read(self, key: str) -> bytes:
+        return self.client.get_object(Bucket=self.bucket, Key=self.prefix + key)["Body"].read()
+
+    def delete(self, key: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=self.prefix + key)
+
+    def local_path(self, key: str) -> Path | None:
+        return None
+
+    def url(self, key: str) -> str | None:
+        return self.client.generate_presigned_url(
+            "get_object", Params={"Bucket": self.bucket, "Key": self.prefix + key}, ExpiresIn=900
+        )
+
+
+@lru_cache
+def get_storage() -> Storage:
+    s = get_settings()
+    if s.s3_bucket:
+        return S3Storage(s.s3_bucket, s.s3_prefix, s.aws_region, s.s3_endpoint_url)
+    return LocalStorage(s.storage_dir)

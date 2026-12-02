@@ -1,37 +1,23 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-.venv
+.venv/
 venv/
-ENV/
-env/
+.pytest_cache/
+.ruff_cache/
 .env
-*.bak
-*.swp
 
-# Node / Frontend
+# Local data (SQLite database and uploaded files)
+backend/data/
+
+# Node / frontend
 node_modules/
 dist/
-.DS_Store
 *.log
+*.tsbuildinfo
 
-# IDEs
+# Editors / OS
 .vscode/
 .idea/
-
-# Database
-*.sqlite3
-alembic/versions/*.pyc
-
-# Local Storage (uploaded files)
-storage/
-backend/storage/
-
-# OS
+.DS_Store
 Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-README.md
-
