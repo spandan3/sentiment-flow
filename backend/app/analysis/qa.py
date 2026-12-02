@@ -42,6 +42,12 @@ def _criterion(
     }
 
 
+def _quote(text: str, limit: int = 90) -> str:
+    if len(text) <= limit:
+        return f'"{text}"'
+    return '"' + text[:limit].rsplit(" ", 1)[0].rstrip(",.;:") + '..."'
+
+
 def _avg(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
@@ -73,7 +79,7 @@ def score_call(
                 "Professional greeting",
                 10,
                 10 if opener else 0,
-                f'Agent opened with "{opener.text[:80]}"'
+                f"Agent opened with {_quote(opener.text)}"
                 if opener
                 else "No greeting in the agent's first two turns",
             )
@@ -110,7 +116,7 @@ def score_call(
                 "Issue resolved",
                 25,
                 25,
-                f'Confirmed at {_mmss(res[-1].time)}: "{res[-1].text[:80]}"',
+                f"Confirmed at {_mmss(res[-1].time)}: {_quote(res[-1].text)}",
             )
         )
     else:
@@ -181,7 +187,7 @@ def score_call(
                 "Courteous close",
                 5,
                 5 if closer else 0,
-                f'Agent closed with "{closer.text[:80]}"'
+                f"Agent closed with {_quote(closer.text)}"
                 if closer
                 else "No closing courtesy in the agent's last turns",
             )

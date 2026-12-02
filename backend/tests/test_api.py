@@ -151,3 +151,52 @@ def test_reload_samples_restores_them(client):
 def test_unknown_call_is_404(client):
     assert client.get("/api/calls/nope").status_code == 404
     assert client.post("/api/calls/nope/reanalyze").status_code == 404
+
+
+def test_openai_transcriber_parses_segments(settings_env, monkeypatch):
+    monkeypatch.setenv("TRANSCRIBER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    assert transcription.resolve_backend().backend == "openai"
+    seen = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "language": "english",
+                "segments": [
+                    {"start": 0.0, "end": 2.0, "text": " Hello, thanks for calling."},
+                    {"start": 2.5, "end": 5.0, "text": " "},
+                    {"start": 5.5, "end": 8.0, "text": " My order is late."},
+                ],
+            }
+
+    def fake_post(url, headers, data, files, timeout):
+        seen.update(url=url, auth=headers["Authorization"], model=data["model"])
+        return FakeResponse()
+
+    monkeypatch.setattr(transcription.httpx, "post", fake_post)
+    parsed, lang = transcription.transcribe(b"audio", "call.mp3")
+    assert seen == {
+        "url": "https://api.openai.com/v1/audio/transcriptions",
+        "auth": "Bearer sk-test",
+        "model": "whisper-1",
+    }
+    assert lang == "english"
+    assert [(u.speaker, u.text, u.start) for u in parsed.utterances] == [
+        ("unknown", "Hello, thanks for calling.", 0.0),
+        ("unknown", "My order is late.", 5.5),
+    ]
+
+
+def test_transcriber_misconfiguration_is_reported(settings_env, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("TRANSCRIBER", "openai")
+    get_settings.cache_clear()
+    info = transcription.resolve_backend()
+    assert info.backend == "none" and "OPENAI_API_KEY" in info.detail
