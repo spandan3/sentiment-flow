@@ -11,7 +11,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse, RedirectResponse, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ..config import get_settings
@@ -186,13 +186,18 @@ def get_call(call_id: str, db: Session = Depends(get_db)):
 
 @router.post("/{call_id}/reanalyze", response_model=CallSummary, status_code=202)
 def reanalyze(call_id: str, tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    call = get_call_or_404(db, call_id)
-    if call.status in ("queued", "processing"):
-        raise HTTPException(409, "This call is already being analysed")
-    call.status, call.error = "queued", None
+    get_call_or_404(db, call_id)
+    # Claim the call atomically so two concurrent requests can't both start a task.
+    claimed = db.execute(
+        update(Call)
+        .where(Call.id == call_id, Call.status.not_in(("queued", "processing")))
+        .values(status="queued", error=None)
+    ).rowcount
     db.commit()
-    tasks.add_task(process_call, call.id)
-    return summary(call)
+    if not claimed:
+        raise HTTPException(409, "This call is already being analysed")
+    tasks.add_task(process_call, call_id)
+    return summary(get_call_or_404(db, call_id))
 
 
 @router.delete("/{call_id}", status_code=204)

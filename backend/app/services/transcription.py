@@ -7,8 +7,9 @@ Two backends, chosen with ``TRANSCRIBER``:
 * ``openai``: any OpenAI-compatible ``/audio/transcriptions`` endpoint
   (``OPENAI_API_KEY``, optional ``OPENAI_BASE_URL``).
 
-``auto`` (the default) picks faster-whisper when it is installed and otherwise
-reports that audio is unavailable; transcript uploads never need either.
+``auto`` (the default) picks faster-whisper when it is installed, then the
+OpenAI-compatible API when ``OPENAI_API_KEY`` is set, and otherwise reports that
+audio is unavailable. Transcript uploads never need either.
 Neither backend separates speakers, so audio calls are analysed with speaker
 labels marked unknown and the speaker-dependent QA criteria are skipped.
 """

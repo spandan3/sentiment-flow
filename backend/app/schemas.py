@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class QACriterion(BaseModel):
@@ -54,6 +54,12 @@ class CallSummary(BaseModel):
     end_sentiment: float | None
     outcome: str | None
     flags: list[str] = []
+
+    @field_validator("created_at")
+    @classmethod
+    def _assume_utc(cls, value: datetime) -> datetime:
+        # SQLite drops the timezone; timestamps are always stored in UTC.
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 class CallDetail(CallSummary):

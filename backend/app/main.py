@@ -1,7 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.staticfiles import StaticFiles
@@ -9,6 +9,7 @@ from starlette.staticfiles import StaticFiles
 from .api import calls, meta
 from .config import get_settings
 from .db import get_sessionmaker, run_migrations
+from .services.pipeline import fail_interrupted
 from .services.seed import seed_samples
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -18,8 +19,9 @@ logging.getLogger("alembic.runtime.plugins").setLevel(logging.WARNING)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_migrations()
-    if get_settings().seed_demo:
-        with get_sessionmaker()() as db:
+    with get_sessionmaker()() as db:
+        fail_interrupted(db)
+        if get_settings().seed_demo:
             seed_samples(db)
     yield
 
@@ -48,6 +50,8 @@ def create_app() -> FastAPI:
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
+            if path == "api" or path.startswith("api/"):
+                raise HTTPException(404, "Not Found")
             file = (dist / path).resolve()
             if path and file.is_file() and file.is_relative_to(dist.resolve()):
                 return FileResponse(file)

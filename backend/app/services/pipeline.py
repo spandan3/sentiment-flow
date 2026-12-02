@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from ..analysis import analyze, parse_transcript
@@ -17,12 +17,21 @@ log = logging.getLogger(__name__)
 
 
 def decode_text(data: bytes) -> str:
-    for enc in ("utf-8-sig", "utf-16", "cp1252"):
+    """Decode an uploaded transcript, rejecting files that aren't text."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = data.decode("utf-16")
+    else:
         try:
-            return data.decode(enc)
+            text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
-            continue
-    return data.decode("utf-8", errors="replace")
+            text = data.decode("cp1252", errors="replace")
+    sample = text[:5000]
+    if not sample:
+        return text
+    printable = sum(ch.isprintable() or ch in "\n\r\t" for ch in sample)
+    if "\x00" in sample or printable / len(sample) < 0.95:
+        raise ValueError("This file doesn't look like a text transcript.")
+    return text
 
 
 def analyse_call(db: Session, call: Call) -> None:
@@ -64,12 +73,30 @@ def process_call(call_id: str) -> None:
         db.commit()
         try:
             analyse_call(db, call)
+            db.commit()
+            return
         except Exception as exc:  # report every failure on the call itself
             db.rollback()
-            call = db.get(Call, call_id)
-            if call is None:
-                return
-            log.warning("analysis failed for %s: %s", call_id, exc)
-            call.status = "failed"
-            call.error = str(exc)[:500] or exc.__class__.__name__
-        db.commit()
+            error = str(exc)[:500] or exc.__class__.__name__
+        # The call may have been deleted while it was being analysed.
+        call = db.get(Call, call_id)
+        if call is None:
+            return
+        log.warning("analysis failed for %s: %s", call_id, error)
+        call.status = "failed"
+        call.error = error
+        try:
+            db.commit()
+        except Exception:  # deleted between the check and the commit
+            db.rollback()
+
+
+def fail_interrupted(db: Session) -> int:
+    """Mark calls left queued/processing by a previous process as failed."""
+    result = db.execute(
+        update(Call)
+        .where(Call.status.in_(("queued", "processing")))
+        .values(status="failed", error="Interrupted by a server restart. Re-analyse to retry.")
+    )
+    db.commit()
+    return result.rowcount or 0
