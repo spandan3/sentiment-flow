@@ -1,0 +1,16 @@
+# title: Internet outage, fixed on the call
+[00:00] Agent: Thank you for calling Northwind Fiber, this is Priya. How can I help you today?
+[00:05] Customer: Hi. My internet has been down since Monday and I work from home. This is the third time this month and honestly it's ridiculous.
+[00:15] Agent: I'm so sorry, that must be really disruptive when you're working from home. Let me pull up your account and take a look right now.
+[00:24] Customer: I already restarted the router twice. Nobody told me anything about an outage.
+[00:31] Agent: I understand. I can see your line, and it looks like your modem lost its provisioning after a firmware update on Sunday night. That's on our side, not yours.
+[00:44] Customer: Okay, so can you fix it? I have a client call in an hour.
+[00:49] Agent: Yes. I'm pushing a fresh configuration to the modem now. You should see the lights cycle in about thirty seconds.
+[01:20] Customer: The lights are blinking. Okay, they're solid white now.
+[01:26] Agent: Could you try loading a website for me?
+[01:31] Customer: Yes, it's working now. Speed test says 940 down. That's actually great.
+[01:39] Agent: Wonderful. Because you were down for four days, I've applied a credit of twenty dollars to your next bill.
+[01:47] Customer: Oh, I really appreciate that. Thank you, you've been very helpful.
+[01:53] Agent: You're very welcome. Is there anything else I can help with today?
+[01:57] Customer: No, that's everything.
+[02:00] Agent: Great. Thanks for calling Northwind Fiber, have a great day and good luck on your client call.

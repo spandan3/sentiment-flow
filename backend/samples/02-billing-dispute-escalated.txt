@@ -1,0 +1,15 @@
+# title: Billing dispute, escalated
+[00:00] Agent: Billing, go ahead.
+[00:03] Customer: Yeah, I was overcharged forty-nine dollars on my last bill for a premium channel package I never ordered.
+[00:11] Agent: The system shows the package was added on the fourteenth.
+[00:16] Customer: I didn't add it. I've never even heard of it. I want that charge removed.
+[00:22] Agent: Charges older than thirty days can't be reversed. That's the policy.
+[00:28] Customer: That's unacceptable. You charged me for something I didn't order and now you're telling me it's my problem?
+[00:36] Agent: I can remove the package going forward.
+[00:40] Customer: That doesn't help with the money you already took. This is the second time I've called about this and I'm getting the same runaround.
+[00:50] Agent: There's nothing else I can do from billing.
+[00:54] Customer: Then I want to speak to a supervisor. And if this isn't fixed I'm cancelling my service and switching to another provider.
+[01:03] Agent: I'll transfer you. Hold please.
+[01:35] Customer: Hello? Is anyone there? I've been waiting for ages.
+[01:40] Agent: The supervisor queue is busy. They'll call you back within two business days.
+[01:46] Customer: Unbelievable. This is the worst customer service I've ever dealt with.

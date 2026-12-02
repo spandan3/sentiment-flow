@@ -1,0 +1,14 @@
+# title: Delayed delivery, shipping fee refunded
+[00:00] Agent: Good afternoon, Parcelwise customer care, this is Sam speaking.
+[00:04] Customer: Hi, I'm calling about a package that was supposed to arrive last Thursday. Tracking hasn't updated in six days.
+[00:12] Agent: Okay, can I get the tracking number please?
+[00:15] Customer: It's P W 4 4 8 1 9 0 2 7.
+[00:22] Agent: Thanks. It looks like it was held at the regional depot because of a damaged label.
+[00:29] Customer: So it's just been sitting there? Nobody contacted me. It's a birthday present and the birthday was yesterday.
+[00:37] Agent: I can put a priority relabel request in. It should go out on tomorrow's truck.
+[00:43] Customer: Tomorrow. Okay. I guess that's better than nothing, but I'm pretty disappointed.
+[00:50] Agent: I've also waived the shipping fee, so you'll see that refunded in three to five days.
+[00:56] Customer: Alright. Thanks, I suppose that helps a bit.
+[01:00] Agent: You'll get an email with the new tracking update tonight. Anything else?
+[01:04] Customer: No.
+[01:06] Agent: Okay, take care.

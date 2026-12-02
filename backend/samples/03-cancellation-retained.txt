@@ -1,0 +1,14 @@
+# title: Cancellation request, customer retained
+[00:00] Agent: Hi, thanks for contacting Streamly support, my name is Jordan. What can I do for you?
+[00:05] Customer: Hi Jordan. I'd like to cancel my subscription please. It's gotten too expensive and I barely use it.
+[00:13] Agent: I'm sorry to hear that, and I completely understand wanting to cut costs. Can I ask what you mostly watch when you do use it?
+[00:21] Customer: Mostly just the cooking shows on weekends. Paying eighteen dollars a month for that feels like a waste.
+[00:29] Agent: That makes sense. You're on the Premium plan right now. We have a Basic plan at six ninety-nine that includes all of the cooking catalogue, just without 4K.
+[00:40] Customer: Oh, I didn't know that existed. I don't need 4K, I watch on my laptop.
+[00:46] Agent: Then Basic would cover everything you watch. I can switch you today, and since you're already billed for this month I'll prorate the difference as a credit.
+[00:56] Customer: Okay, that's actually a good deal. Let's do that instead of cancelling.
+[01:02] Agent: Done. You're all set on the Basic plan, and the credit has been applied to your account.
+[01:08] Customer: Great, thank you for the help. I appreciate you not just cancelling it without telling me about the cheaper plan.
+[01:15] Agent: My pleasure. Is there anything else I can help you with?
+[01:18] Customer: Nope, that's it.
+[01:20] Agent: Enjoy the cooking shows, and have a great evening!
